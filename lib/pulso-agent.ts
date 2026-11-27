@@ -3,7 +3,7 @@ import catalog from "../data/product-catalog.json" with { type: "json" };
 import commerce from "../data/agent-commerce.json" with { type: "json" };
 import { productImages } from "../data/product-images.ts";
 
-type CatalogProduct = (typeof catalog)[number];
+type CatalogProduct = (typeof catalog)[number] & { availability?: "coming-soon" };
 export type OrderItem = { productId: string; size: string; quantity: number; modelIndex?: number };
 export type OrderTotals = {
   items: Array<OrderItem & { name: string; unitPriceCents: number; lineTotalCents: number }>;

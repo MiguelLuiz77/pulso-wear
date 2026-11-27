@@ -12,6 +12,8 @@ export type Product = {
   availability?: "coming-soon";
 };
 
+type ProductCatalogItem = (typeof productCatalog)[number] & { availability?: "coming-soon" };
+
 export const store = {
   name: "PULSO°",
   whatsapp: "https://wa.me/5512997537258",
@@ -27,7 +29,7 @@ export const categories = [
 
 // O catálogo JSON é a fonte única de preços e tamanhos para o site e o agente.
 // As galerias de cada produto continuam definidas em data/product-images.ts.
-export const products: Product[] = productCatalog.map((item) => ({
+export const products: Product[] = (productCatalog as ProductCatalogItem[]).map((item) => ({
   id: item.id,
   categoryId: item.categoryId,
   name: item.name,
