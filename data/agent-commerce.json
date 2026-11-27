@@ -13,7 +13,7 @@
   },
   "postingDeadlineDays": 3,
   "coupons": {
-    "pulso5": { "percent": 5, "expiresAt": "2026-10-24T02:41:25.000Z" },
+    "pulso5": { "percent": 5, "expiresAt": null },
     "influ10": { "percent": 10, "expiresAt": null }
   },
   "pixKey": "69.565.840/0001-06",

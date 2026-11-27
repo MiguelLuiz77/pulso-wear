@@ -1,0 +1,29 @@
+[Unit]
+Description=PULSO store and WhatsApp agent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=pulso
+Group=pulso
+WorkingDirectory=/srv/pulso/app
+Environment=NODE_ENV=production
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3000
+EnvironmentFile=/etc/pulso/pulso.env
+ExecStart=/usr/bin/node /srv/pulso/app/node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/pulso/app/.next/cache
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pulso-agent
+
+[Install]
+WantedBy=multi-user.target

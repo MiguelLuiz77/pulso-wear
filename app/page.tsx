@@ -41,20 +41,15 @@ const wholesaleThreshold = 4;
 const wholesaleDiscount = 5;
 const discountedPrice = (price: number) => Math.max(0, price - wholesaleDiscount);
 const couponDefinitions: Record<CouponCode, { percent: number; expiresAt: number | null }> = {
-  pulso5: { percent: 5, expiresAt: new Date("2026-10-24T02:41:25.000Z").getTime() },
+  pulso5: { percent: 5, expiresAt: null },
   influ10: { percent: 10, expiresAt: null },
 };
-const couponExpiryLabel = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo",
-}).format(couponDefinitions.pulso5.expiresAt!);
 const isCouponCode = (value: string): value is CouponCode => value === "pulso5" || value === "influ10";
 const categoryPreviewProducts: Record<string, string> = {
-  calcas: "calca-jeans",
-  "bermudas-shorts": "short-de-sarja",
-  "camisetas-camisas": "camiseta-peruana",
-  polos: "polo-peruana",
-  "moletons-frio": "bobojaco",
-  "roupas-intimas": "cuecas",
+  camisas: "camiseta-peruana",
+  "calcas-sociais": "calca-social",
+  bobojacos: "bobojaco",
+  moletons: "moletom-de-tres-cabos",
 };
 
 function Mark({ size = 36 }: { size?: number }) {
@@ -307,7 +302,7 @@ export default function Home() {
     }
     setAppliedCouponCode(code);
     setCouponMessage(code === "pulso5"
-      ? `Cupom PULSO5 aplicado: 5% de desconto até ${couponExpiryLabel}.`
+      ? "Cupom PULSO5 aplicado: 5% de desconto, sem prazo de validade."
       : "Cupom INFLU10 aplicado: 10% de desconto, sem prazo de validade.");
   };
 
@@ -388,7 +383,7 @@ export default function Home() {
 
         <section id="colecao" className="section collection-section">
           <div className="page-width">
-            <div className="section-heading collection-heading" data-reveal><div><p className="eyebrow">CATÁLOGO PULSO° · 18 PRODUTOS</p><h2>{selectedCategory ? selectedCategory.name : <>COLEÇÃO <span>PULSO°</span></>}</h2><p className="section-intro">Use as setas para ver as fotos de cada peça ou selecione uma categoria para filtrar a vitrine.</p></div>
+            <div className="section-heading collection-heading" data-reveal><div><p className="eyebrow">CATÁLOGO PULSO° · 6 PRODUTOS</p><h2>{selectedCategory ? selectedCategory.name : <>COLEÇÃO <span>PULSO°</span></>}</h2><p className="section-intro">Use as setas para ver as fotos de cada peça ou selecione uma categoria para filtrar a vitrine.</p></div>
               <div className="collection-controls"><div className="collection-filter"><button className={activeCategory === "all" ? "selected" : ""} onClick={() => setActiveCategory("all")}>Tudo</button>{categories.map((category) => <button className={activeCategory === category.id ? "selected" : ""} key={category.id} onClick={() => setActiveCategory(category.id)}>{category.name}</button>)}</div><button className="text-link" onClick={() => scrollTo("colecao")}>VER VITRINE <Icon name="arrow" size={15} /></button></div>
             </div>
             {filteredProducts.length ? <div className="carousel-window" data-reveal>
