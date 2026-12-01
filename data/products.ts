@@ -1,5 +1,6 @@
 import productCatalog from "./product-catalog.json" with { type: "json" };
 import { productImages } from "./product-images";
+import { productModels, type ProductModel } from "./product-options";
 
 export type Product = {
   id: string;
@@ -7,6 +8,7 @@ export type Product = {
   name: string;
   price: number;
   images?: string[];
+  models?: ProductModel[];
   sizes?: string[];
   colors?: string[];
   availability?: "coming-soon";
@@ -35,6 +37,7 @@ export const products: Product[] = (productCatalog as ProductCatalogItem[]).map(
   name: item.name,
   price: item.priceCents / 100,
   images: productImages[item.id] ?? [],
+  ...(productModels[item.id] ? { models: productModels[item.id] } : {}),
   sizes: item.sizes,
   ...(item.availability === "coming-soon" ? { availability: "coming-soon" as const } : {}),
 }));

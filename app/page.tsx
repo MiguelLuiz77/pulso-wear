@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { categories, products, store, type Product } from "@/data/products";
 
-type CartLine = { productId: string; modelIndex: number; quantity: number; size: string };
+type CartLine = { productId: string; modelIndex: number; quantity: number; size: string; color?: string };
 type CouponCode = "pulso5" | "influ10";
 type IconName = "search" | "bag" | "menu" | "close" | "arrow" | "image" | "spark" | "layers" | "chat" | "headset" | "plus" | "minus" | "trash" | "instagram" | "external" | "check";
 
@@ -32,11 +32,11 @@ function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
 }
 
 const money = (value: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
-const lineKey = (line: CartLine) => `${line.productId}|${line.modelIndex}|${line.size}`;
+const lineKey = (line: CartLine) => `${line.productId}|${line.modelIndex}|${line.color ?? ""}|${line.size}`;
 const defaultSizes = ["P", "M", "G"] as const;
 const sizesFor = (product: Product) => product.sizes ?? defaultSizes;
 const modelKey = (productId: string, modelIndex: number) => `${productId}|${modelIndex}`;
-const quantityKey = (productId: string, modelIndex: number, size: string) => `${modelKey(productId, modelIndex)}|${size}`;
+const quantityKey = (productId: string, modelIndex: number, size: string, color = "") => `${modelKey(productId, modelIndex)}|${color}|${size}`;
 const wholesaleThreshold = 4;
 const wholesaleDiscount = 5;
 const discountedPrice = (price: number) => Math.max(0, price - wholesaleDiscount);
@@ -60,12 +60,14 @@ function Placeholder({ label = "ESPAÇO RESERVADO PARA FOTO" }: { label?: string
   return <div className="photo-placeholder"><div className="placeholder-icon"><Icon name="image" size={28} /></div><span>{label}</span></div>;
 }
 
-function ProductCard({ product, selectedModels, quantities, onSelectModel, onChangeDraftQuantity, onShowAllModels, onAdd, focusable = true }: {
+function ProductCard({ product, selectedModels, selectedColors, quantities, onSelectModel, onSelectColor, onChangeDraftQuantity, onShowAllModels, onAdd, focusable = true }: {
   product: Product;
   selectedModels: Record<string, number>;
+  selectedColors: Record<string, string>;
   quantities: Record<string, number>;
   onSelectModel: (product: Product, modelIndex: number) => void;
-  onChangeDraftQuantity: (productId: string, modelIndex: number, size: string, amount: number) => void;
+  onSelectColor: (product: Product, modelIndex: number, color: string) => void;
+  onChangeDraftQuantity: (productId: string, modelIndex: number, size: string, amount: number, color?: string) => void;
   onShowAllModels: (product: Product) => void;
   onAdd: (product: Product) => void;
   focusable?: boolean;
@@ -80,7 +82,9 @@ function ProductCard({ product, selectedModels, quantities, onSelectModel, onCha
   };
   const hasModel = imageIndex >= 0;
   const previewCount = 4;
-  const modelLabel = (index: number) => `Modelo ${String(index + 1).padStart(2, "0")}`;
+  const modelLabel = (index: number) => product.models?.[index]?.name ?? `Modelo ${String(index + 1).padStart(2, "0")}`;
+  const modelColors = product.models?.[displayedImageIndex]?.colors ?? [];
+  const selectedColor = selectedColors[modelKey(product.id, displayedImageIndex)];
   return (
     <article className="product-card">
       <div className="product-photo">{images[displayedImageIndex] ? <Image className="product-image" src={images[displayedImageIndex]} alt={`${product.name}, ${modelLabel(displayedImageIndex)}`} fill sizes="(max-width: 760px) 76vw, 278px" /> : <Placeholder label="FOTO REAL EM BREVE" />}{product.availability === "coming-soon" ? <span className="product-status-badge">Em breve</span> : null}</div>
@@ -96,7 +100,7 @@ function ProductCard({ product, selectedModels, quantities, onSelectModel, onCha
         <p className="product-price">{money(product.price)}</p>
         <p className="wholesale-hint">Compre 4 peças ou mais e pague R$ 5,00 a menos por peça.</p>
         <div className="model-picker">
-          <div className="model-picker-heading"><span>1. Escolha o modelo</span>{images.length > previewCount ? <button type="button" onClick={() => onShowAllModels(product)} tabIndex={focusable ? 0 : -1}>Ver mais</button> : null}</div>
+          <div className="model-picker-heading"><span>1. Escolha a categoria</span>{images.length > previewCount ? <button type="button" onClick={() => onShowAllModels(product)} tabIndex={focusable ? 0 : -1}>Ver todas</button> : null}</div>
           {images.length ? <div className="model-strip" aria-label={`Modelos de ${product.name}`}>
             {images.slice(0, previewCount).map((src, index) => <button type="button" className={`model-option ${displayedImageIndex === index && hasModel ? "is-selected" : ""}`} key={src} aria-pressed={displayedImageIndex === index && hasModel} aria-label={`Selecionar ${modelLabel(index)} de ${product.name}`} tabIndex={focusable ? 0 : -1} onClick={() => onSelectModel(product, index)}>
               <span className="model-option-image"><Image src={src} alt="" fill sizes="70px" /></span><span>{modelLabel(index)}</span>
@@ -104,18 +108,27 @@ function ProductCard({ product, selectedModels, quantities, onSelectModel, onCha
             {!images.length ? <Placeholder label="FOTO REAL EM BREVE" /> : null}
           </div> : <div className="model-empty"><Placeholder label="FOTO REAL EM BREVE" /></div>}
         </div>
+        {hasModel && modelColors.length ? <div className="variant-color-picker">
+          <p className="variant-color-heading"><span>2. Escolha a cor</span>{selectedColor ? <span>{selectedColor}</span> : null}</p>
+          <div className="variant-color-options" role="group" aria-label={`Cores de ${modelLabel(displayedImageIndex)}`}>
+            {modelColors.map((option) => <button className={`variant-color-option ${selectedColor === option.name ? "is-selected" : ""}`} type="button" key={option.name} aria-label={`Selecionar cor ${option.name}`} aria-pressed={selectedColor === option.name} title={option.name} tabIndex={focusable ? 0 : -1} onClick={() => onSelectColor(product, displayedImageIndex, option.name)}>
+              <span className="variant-color-swatch" style={{ backgroundColor: option.hex }} />
+              <span>{option.name}</span>
+            </button>)}
+          </div>
+        </div> : null}
         <div className="size-quantity-section">
-          <h4>2. Escolha tamanho e quantidade</h4>
-          {hasModel ? <div className="size-quantity-grid">{sizesFor(product).map((size) => {
-            const key = quantityKey(product.id, displayedImageIndex, size);
+          <h4>{modelColors.length ? "3. Escolha tamanho e quantidade" : "2. Escolha tamanho e quantidade"}</h4>
+          {hasModel && (!modelColors.length || selectedColor) ? <div className="size-quantity-grid">{sizesFor(product).map((size) => {
+            const key = quantityKey(product.id, displayedImageIndex, size, selectedColor);
             const quantity = quantities[key] ?? 0;
             return <div className="size-quantity" key={size}>
               <span className="size-label">{size}</span>
-              <button type="button" aria-label={`Diminuir ${size} de ${product.name}`} disabled={quantity === 0} tabIndex={focusable ? 0 : -1} onClick={() => onChangeDraftQuantity(product.id, displayedImageIndex, size, -1)}><Icon name="minus" size={16} /></button>
+              <button type="button" aria-label={`Diminuir ${size} de ${product.name}`} disabled={quantity === 0} tabIndex={focusable ? 0 : -1} onClick={() => onChangeDraftQuantity(product.id, displayedImageIndex, size, -1, selectedColor)}><Icon name="minus" size={16} /></button>
               <output aria-label={`${size}, quantidade ${quantity}`}>{quantity}</output>
-              <button type="button" aria-label={`Aumentar ${size} de ${product.name}`} tabIndex={focusable ? 0 : -1} onClick={() => onChangeDraftQuantity(product.id, displayedImageIndex, size, 1)}><Icon name="plus" size={16} /></button>
+              <button type="button" aria-label={`Aumentar ${size} de ${product.name}`} tabIndex={focusable ? 0 : -1} onClick={() => onChangeDraftQuantity(product.id, displayedImageIndex, size, 1, selectedColor)}><Icon name="plus" size={16} /></button>
             </div>;
-          })}</div> : <p className="choose-model-note">Escolha um modelo.</p>}
+          })}</div> : <p className="choose-model-note">{hasModel ? "Escolha uma cor para continuar." : "Escolha uma categoria."}</p>}
         </div>
         <button className="button button-dark add-button" type="button" tabIndex={focusable ? 0 : -1} onClick={() => onAdd(product)}>ADICIONAR AO CARRINHO <Icon name="plus" size={16} /></button>
         </>}
@@ -133,6 +146,7 @@ export default function Home() {
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
   const [selectedModels, setSelectedModels] = useState<Record<string, number>>({});
+  const [selectedColors, setSelectedColors] = useState<Record<string, string>>({});
   const [draftQuantities, setDraftQuantities] = useState<Record<string, number>>({});
   const [modelsDialogProduct, setModelsDialogProduct] = useState<Product | null>(null);
   const [observations, setObservations] = useState("");
@@ -144,9 +158,13 @@ export default function Home() {
   useEffect(() => {
     try {
       const saved = JSON.parse(window.localStorage.getItem("pulso-demo-cart") || "[]") as CartLine[];
-      const valid = Array.isArray(saved) ? saved.filter((line) => {
+      const valid = Array.isArray(saved) ? saved.flatMap((line) => {
         const product = products.find((item) => item.id === line.productId);
-        return product && product.availability !== "coming-soon" && Number.isInteger(line.quantity) && line.quantity > 0 && Number.isInteger(line.modelIndex) && line.modelIndex >= 0 && line.modelIndex < (product.images?.length ?? 0) && sizesFor(product).some((size) => size === line.size);
+        const model = product?.models?.[line.modelIndex];
+        const isValid = product && product.availability !== "coming-soon" && Number.isInteger(line.quantity) && line.quantity > 0 && Number.isInteger(line.modelIndex) && line.modelIndex >= 0 && line.modelIndex < (product.images?.length ?? 0) && sizesFor(product).some((size) => size === line.size);
+        if (!isValid || (model && line.color && !model.colors.some((option) => option.name === line.color))) return [];
+        // Keep older saved Suedini cart entries usable after adding color selection.
+        return [model && !line.color ? { ...line, color: model.colors[0]?.name } : line];
       }) : [];
       setCart(valid);
       const savedCoupon = window.localStorage.getItem("pulso-demo-coupon") || "";
@@ -249,8 +267,12 @@ export default function Home() {
     setSelectedModels((current) => ({ ...current, [product.id]: modelIndex }));
   };
 
-  const changeDraftQuantity = (productId: string, modelIndex: number, size: string, amount: number) => {
-    const key = quantityKey(productId, modelIndex, size);
+  const selectColor = (product: Product, modelIndex: number, color: string) => {
+    setSelectedColors((current) => ({ ...current, [modelKey(product.id, modelIndex)]: color }));
+  };
+
+  const changeDraftQuantity = (productId: string, modelIndex: number, size: string, amount: number, color?: string) => {
+    const key = quantityKey(productId, modelIndex, size, color);
     setDraftQuantities((current) => ({ ...current, [key]: Math.max(0, (current[key] ?? 0) + amount) }));
   };
 
@@ -262,10 +284,16 @@ export default function Home() {
       window.setTimeout(() => setNotice(""), 2800);
       return;
     }
+    const selectedColor = selectedColors[modelKey(product.id, modelIndex)];
+    if (product.models?.[modelIndex]?.colors.length && !selectedColor) {
+      setNotice("Escolha uma cor para continuar.");
+      window.setTimeout(() => setNotice(""), 2800);
+      return;
+    }
     const sizes = sizesFor(product);
     const additions = sizes.flatMap((size) => {
-      const quantity = draftQuantities[quantityKey(product.id, modelIndex, size)] ?? 0;
-      return quantity > 0 ? [{ productId: product.id, modelIndex, quantity, size }] : [];
+      const quantity = draftQuantities[quantityKey(product.id, modelIndex, size, selectedColor)] ?? 0;
+      return quantity > 0 ? [{ productId: product.id, modelIndex, quantity, size, ...(selectedColor ? { color: selectedColor } : {}) }] : [];
     });
     if (!additions.length) {
       setNotice("Escolha ao menos uma quantidade para continuar.");
@@ -278,7 +306,7 @@ export default function Home() {
     }, current));
     setDraftQuantities((current) => {
       const next = { ...current };
-      sizes.forEach((size) => { delete next[quantityKey(product.id, modelIndex, size)]; });
+      sizes.forEach((size) => { delete next[quantityKey(product.id, modelIndex, size, selectedColor)]; });
       return next;
     });
     setNotice(`${additions.reduce((total, line) => total + line.quantity, 0)} peça(s) adicionada(s) ao carrinho.`);
@@ -316,8 +344,8 @@ export default function Home() {
     const detail = cart.map((line) => {
       const product = products.find((item) => item.id === line.productId)!;
       const unit = wholesaleActive ? discountedPrice(product.price) : product.price;
-      const model = `Modelo ${String(line.modelIndex + 1).padStart(2, "0")}`;
-      return `- ${product.name}\n  ${model} · Tamanho: ${line.size}\n  Quantidade: ${line.quantity}\n  Preço original por unidade: ${money(product.price)}\n  Preço por unidade com desconto: ${money(unit)}\n  Subtotal: ${money(unit * line.quantity)}`;
+      const model = product.models?.[line.modelIndex]?.name ?? `Modelo ${String(line.modelIndex + 1).padStart(2, "0")}`;
+      return `- ${product.name}\n  ${model}${line.color ? ` · Cor: ${line.color}` : ""} · Tamanho: ${line.size}\n  Quantidade: ${line.quantity}\n  Preço original por unidade: ${money(product.price)}\n  Preço por unidade com desconto: ${money(unit)}\n  Subtotal: ${money(unit * line.quantity)}`;
     }).join("\n\n");
     const couponSummary = appliedCouponCode
       ? `Cupom aplicado: ${appliedCouponCode.toUpperCase()} (${appliedCoupon?.percent ?? 0}%)\nDesconto do cupom: ${money(couponDiscount)}`
@@ -388,8 +416,8 @@ export default function Home() {
             </div>
             {filteredProducts.length ? <div className="carousel-window" data-reveal>
               <div className="product-track">
-                <div className="product-set" aria-hidden="true">{filteredProducts.map((product) => <ProductCard key={`copy-${product.id}`} product={product} selectedModels={selectedModels} quantities={draftQuantities} onSelectModel={selectModel} onChangeDraftQuantity={changeDraftQuantity} onShowAllModels={setModelsDialogProduct} onAdd={addToCart} focusable={false} />)}</div>
-                <div className="product-set">{filteredProducts.map((product) => <ProductCard key={product.id} product={product} selectedModels={selectedModels} quantities={draftQuantities} onSelectModel={selectModel} onChangeDraftQuantity={changeDraftQuantity} onShowAllModels={setModelsDialogProduct} onAdd={addToCart} />)}</div>
+                <div className="product-set" aria-hidden="true">{filteredProducts.map((product) => <ProductCard key={`copy-${product.id}`} product={product} selectedModels={selectedModels} selectedColors={selectedColors} quantities={draftQuantities} onSelectModel={selectModel} onSelectColor={selectColor} onChangeDraftQuantity={changeDraftQuantity} onShowAllModels={setModelsDialogProduct} onAdd={addToCart} focusable={false} />)}</div>
+                <div className="product-set">{filteredProducts.map((product) => <ProductCard key={product.id} product={product} selectedModels={selectedModels} selectedColors={selectedColors} quantities={draftQuantities} onSelectModel={selectModel} onSelectColor={selectColor} onChangeDraftQuantity={changeDraftQuantity} onShowAllModels={setModelsDialogProduct} onAdd={addToCart} />)}</div>
               </div>
             </div> : <div className="no-products" data-reveal><Placeholder label="NENHUM PRODUTO NESTA BUSCA" /><p>Não encontramos itens com esse filtro.</p><button className="text-link" onClick={() => { setSearch(""); setActiveCategory("all"); }}>LIMPAR FILTROS <Icon name="arrow" size={15} /></button></div>}
             <div className="demo-note"><span className="demo-dot" /> Os preços seguem o catálogo informado. Confirme disponibilidade e condições pelo WhatsApp.</div>
@@ -424,10 +452,10 @@ export default function Home() {
 
       {modelsDialogProduct ? <div className="models-dialog-layer" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModelsDialogProduct(null); }}>
         <section className="models-dialog" role="dialog" aria-modal="true" aria-labelledby="models-dialog-title">
-          <div className="models-dialog-head"><div><p className="eyebrow">SELEÇÃO DE FOTOS</p><h2 id="models-dialog-title">Modelos · {modelsDialogProduct.name}</h2></div><button className="icon-button" type="button" aria-label="Fechar modelos" onClick={() => setModelsDialogProduct(null)}><Icon name="close" /></button></div>
-          <p className="models-dialog-note">Escolha a foto que representa a peça desejada.</p>
+          <div className="models-dialog-head"><div><p className="eyebrow">CATEGORIAS E FOTOS</p><h2 id="models-dialog-title">Categorias · {modelsDialogProduct.name}</h2></div><button className="icon-button" type="button" aria-label="Fechar categorias" onClick={() => setModelsDialogProduct(null)}><Icon name="close" /></button></div>
+          <p className="models-dialog-note">Escolha a categoria da peça. As cores disponíveis aparecem em seguida.</p>
           <div className="models-dialog-grid">{(modelsDialogProduct.images ?? []).map((src, index) => <button type="button" className={`model-option ${selectedModels[modelsDialogProduct.id] === index ? "is-selected" : ""}`} key={src} aria-pressed={selectedModels[modelsDialogProduct.id] === index} onClick={() => { selectModel(modelsDialogProduct, index); setModelsDialogProduct(null); }}>
-            <span className="model-option-image"><Image src={src} alt="" fill sizes="(max-width: 760px) 35vw, 150px" /></span><span>Modelo {String(index + 1).padStart(2, "0")}</span>
+            <span className="model-option-image"><Image src={src} alt="" fill sizes="(max-width: 760px) 35vw, 150px" /></span><span>{modelsDialogProduct.models?.[index]?.name ?? `Modelo ${String(index + 1).padStart(2, "0")}`}</span>
           </button>)}</div>
         </section>
       </div> : null}
@@ -443,7 +471,8 @@ export default function Home() {
               const product = products.find((item) => item.id === line.productId);
               if (!product) return null;
               const key = lineKey(line);
-              const options = [`Modelo ${String(line.modelIndex + 1).padStart(2, "0")}`, `Tam. ${line.size}`].join(" · ");
+              const modelName = product.models?.[line.modelIndex]?.name ?? `Modelo ${String(line.modelIndex + 1).padStart(2, "0")}`;
+              const options = [modelName, line.color && `Cor: ${line.color}`, `Tam. ${line.size}`].filter(Boolean).join(" · ");
               const unit = wholesaleActive ? discountedPrice(product.price) : product.price;
               const selectedImage = product.images?.[line.modelIndex];
               return <article className="cart-item" key={key}><div className="cart-thumb">{selectedImage ? <Image src={selectedImage} alt={`${product.name}, ${options}`} fill sizes="76px" /> : <Icon name="image" size={22} />}</div><div className="cart-item-info"><p className="eyebrow">{categories.find((category) => category.id === product.categoryId)?.name}</p><h3>{product.name}</h3><p>{options}</p>{wholesaleActive ? <del className="cart-original-subtotal">{money(product.price * line.quantity)}</del> : null}<strong>{money(unit * line.quantity)} <small>subtotal</small></strong><p className="cart-unit-price">Unitário: {wholesaleActive ? <><del>{money(product.price)}</del> <b>{money(unit)}</b> com desconto</> : money(product.price)}</p><div className="quantity-control"><button onClick={() => changeQuantity(key, -1)} aria-label={`Diminuir quantidade de ${product.name}, ${options}`}><Icon name="minus" size={14} /></button><span>{line.quantity}</span><button onClick={() => changeQuantity(key, 1)} aria-label={`Aumentar quantidade de ${product.name}, ${options}`}><Icon name="plus" size={14} /></button></div></div><button className="remove-item" onClick={() => removeLine(key)} aria-label={`Remover ${product.name}, ${options}`}><Icon name="trash" size={17} /></button></article>;
