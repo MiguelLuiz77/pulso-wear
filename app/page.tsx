@@ -3,9 +3,8 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { categories, products, store, type Product } from "@/data/products";
-
-type CartLine = { productId: string; modelIndex: number; quantity: number; size: string; color?: string };
-type CouponCode = "pulso5" | "influ10";
+import { CheckoutDrawer } from "@/components/checkout-drawer";
+import { calculateCart, isCouponCode, type CartLine, type CouponCode } from "@/lib/checkout-model";
 type IconName = "search" | "bag" | "menu" | "close" | "arrow" | "image" | "spark" | "layers" | "chat" | "headset" | "plus" | "minus" | "trash" | "instagram" | "external" | "check";
 
 const iconShapes: Record<IconName, ReactNode> = {
@@ -38,13 +37,10 @@ const sizesFor = (product: Product) => product.sizes ?? defaultSizes;
 const modelKey = (productId: string, modelIndex: number) => `${productId}|${modelIndex}`;
 const quantityKey = (productId: string, modelIndex: number, size: string, color = "") => `${modelKey(productId, modelIndex)}|${color}|${size}`;
 const wholesaleThreshold = 4;
-const wholesaleDiscount = 5;
-const discountedPrice = (price: number) => Math.max(0, price - wholesaleDiscount);
 const couponDefinitions: Record<CouponCode, { percent: number; expiresAt: number | null }> = {
   pulso5: { percent: 5, expiresAt: null },
   influ10: { percent: 10, expiresAt: null },
 };
-const isCouponCode = (value: string): value is CouponCode => value === "pulso5" || value === "influ10";
 const categoryPreviewProducts: Record<string, string> = {
   camisas: "camiseta-peruana",
   "calcas-sociais": "calca-social",
@@ -149,7 +145,6 @@ export default function Home() {
   const [selectedColors, setSelectedColors] = useState<Record<string, string>>({});
   const [draftQuantities, setDraftQuantities] = useState<Record<string, number>>({});
   const [modelsDialogProduct, setModelsDialogProduct] = useState<Product | null>(null);
-  const [observations, setObservations] = useState("");
   const [notice, setNotice] = useState("");
   const [couponInput, setCouponInput] = useState("");
   const [appliedCouponCode, setAppliedCouponCode] = useState<CouponCode | null>(null);
@@ -238,19 +233,14 @@ export default function Home() {
     return matchesCategory && matchesSearch;
   }), [activeCategory, search]);
   const selectedCategory = categories.find((category) => category.id === activeCategory);
-  const cartCount = cart.reduce((count, line) => count + line.quantity, 0);
+  const totals = calculateCart(cart, appliedCouponCode);
+  const cartCount = totals.pieces;
   const wholesaleActive = cartCount >= wholesaleThreshold;
-  const originalSubtotal = cart.reduce((sum, line) => sum + (products.find((product) => product.id === line.productId)?.price || 0) * line.quantity, 0);
-  const totalSavings = wholesaleActive ? cart.reduce((sum, line) => {
-    const product = products.find((item) => item.id === line.productId);
-    return sum + Math.min(wholesaleDiscount, product?.price || 0) * line.quantity;
-  }, 0) : 0;
-  const subtotal = originalSubtotal - totalSavings;
-  const appliedCoupon = appliedCouponCode ? couponDefinitions[appliedCouponCode] : null;
-  const couponDiscount = appliedCoupon && (!appliedCoupon.expiresAt || Date.now() < appliedCoupon.expiresAt)
-    ? Math.round(subtotal * appliedCoupon.percent) / 100
-    : 0;
-  const finalTotal = Math.max(0, subtotal - couponDiscount);
+  const originalSubtotal = totals.originalSubtotalCents / 100;
+  const totalSavings = totals.wholesaleSavingsCents / 100;
+  const subtotal = totals.subtotalCents / 100;
+  const couponDiscount = totals.couponDiscountCents / 100;
+  const finalTotal = totals.totalCents / 100;
 
   const scrollTo = (id: string) => {
     setMenuOpen(false);
@@ -339,21 +329,6 @@ export default function Home() {
     setCouponMessage("Cupom removido.");
   };
 
-  const checkout = () => {
-    if (!cart.length) return;
-    const detail = cart.map((line) => {
-      const product = products.find((item) => item.id === line.productId)!;
-      const unit = wholesaleActive ? discountedPrice(product.price) : product.price;
-      const model = product.models?.[line.modelIndex]?.name ?? `Modelo ${String(line.modelIndex + 1).padStart(2, "0")}`;
-      return `- ${product.name}\n  ${model}${line.color ? ` · Cor: ${line.color}` : ""} · Tamanho: ${line.size}\n  Quantidade: ${line.quantity}\n  Preço original por unidade: ${money(product.price)}\n  Preço por unidade com desconto: ${money(unit)}\n  Subtotal: ${money(unit * line.quantity)}`;
-    }).join("\n\n");
-    const couponSummary = appliedCouponCode
-      ? `Cupom aplicado: ${appliedCouponCode.toUpperCase()} (${appliedCoupon?.percent ?? 0}%)\nDesconto do cupom: ${money(couponDiscount)}`
-      : "Cupom aplicado: nenhum";
-    const message = `Olá! Gostaria de fazer um pedido na ${store.name}.\n\nMeu pedido:\n\n${detail}\n\nQuantidade total: ${cartCount} peça(s)\nSubtotal original: ${money(originalSubtotal)}\nDesconto de atacado: ${money(totalSavings)}\n${couponSummary}\nTotal final: ${money(finalTotal)}\n\nObservações: ${observations.trim() || "(escreva aqui, se desejar)"}\n\nGostaria de confirmar a disponibilidade e as condições de compra.`;
-    window.open(`${store.whatsapp}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
-  };
-
   return (
     <>
       <header className="site-header">
@@ -420,7 +395,7 @@ export default function Home() {
                 <div className="product-set">{filteredProducts.map((product) => <ProductCard key={product.id} product={product} selectedModels={selectedModels} selectedColors={selectedColors} quantities={draftQuantities} onSelectModel={selectModel} onSelectColor={selectColor} onChangeDraftQuantity={changeDraftQuantity} onShowAllModels={setModelsDialogProduct} onAdd={addToCart} />)}</div>
               </div>
             </div> : <div className="no-products" data-reveal><Placeholder label="NENHUM PRODUTO NESTA BUSCA" /><p>Não encontramos itens com esse filtro.</p><button className="text-link" onClick={() => { setSearch(""); setActiveCategory("all"); }}>LIMPAR FILTROS <Icon name="arrow" size={15} /></button></div>}
-            <div className="demo-note"><span className="demo-dot" /> Os preços seguem o catálogo informado. Confirme disponibilidade e condições pelo WhatsApp.</div>
+            <div className="demo-note"><span className="demo-dot" /> Os preços seguem o catálogo. A finalização, o frete e o pagamento começam pelo carrinho.</div>
           </div>
         </section>
 
@@ -447,7 +422,7 @@ export default function Home() {
           <div className="footer-column"><p className="eyebrow">CONECTE-SE</p><a href={store.instagram} target="_blank" rel="noopener noreferrer">Instagram <Icon name="external" size={13} /></a><a href={store.whatsapp} target="_blank" rel="noopener noreferrer">Atendimento pelo WhatsApp <Icon name="external" size={13} /></a></div>
           <div className="footer-column"><p className="eyebrow">INFORMAÇÕES</p><span>Privacidade — em preparação</span><span>Trocas e devoluções — em preparação</span></div>
         </div>
-        <div className="footer-bottom page-width"><span>© {new Date().getFullYear()} PULSO°. Todos os direitos reservados.</span><span>DEMONSTRAÇÃO VISUAL · CONFIRME A DISPONIBILIDADE PELO WHATSAPP</span><a href="#inicio">VOLTAR AO TOPO ↑</a></div>
+        <div className="footer-bottom page-width"><span>© {new Date().getFullYear()} PULSO°. Todos os direitos reservados.</span><span>CHECKOUT E FRETE NO SITE · SUPORTE PELO WHATSAPP</span><a href="#inicio">VOLTAR AO TOPO ↑</a></div>
       </footer>
 
       {modelsDialogProduct ? <div className="models-dialog-layer" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setModelsDialogProduct(null); }}>
@@ -462,35 +437,27 @@ export default function Home() {
 
       {notice ? <div className="toast" role="status"><Icon name="check" size={17} />{notice}</div> : null}
 
-      {cartOpen ? <div className="drawer-layer" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartOpen(false); }}>
-        <aside className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title">
-          <div className="drawer-head"><div><p className="eyebrow">SUA SELEÇÃO</p><h2 id="cart-title">Carrinho <span>({cartCount})</span></h2></div><button className="icon-button" onClick={() => setCartOpen(false)} aria-label="Fechar carrinho"><Icon name="close" /></button></div>
-          <p className="drawer-demo-note">Pedido de demonstração. Confirme disponibilidade e condições com a loja.</p>
-          {cart.length ? <>
-            <div className="cart-items">{cart.map((line) => {
-              const product = products.find((item) => item.id === line.productId);
-              if (!product) return null;
-              const key = lineKey(line);
-              const modelName = product.models?.[line.modelIndex]?.name ?? `Modelo ${String(line.modelIndex + 1).padStart(2, "0")}`;
-              const options = [modelName, line.color && `Cor: ${line.color}`, `Tam. ${line.size}`].filter(Boolean).join(" · ");
-              const unit = wholesaleActive ? discountedPrice(product.price) : product.price;
-              const selectedImage = product.images?.[line.modelIndex];
-              return <article className="cart-item" key={key}><div className="cart-thumb">{selectedImage ? <Image src={selectedImage} alt={`${product.name}, ${options}`} fill sizes="76px" /> : <Icon name="image" size={22} />}</div><div className="cart-item-info"><p className="eyebrow">{categories.find((category) => category.id === product.categoryId)?.name}</p><h3>{product.name}</h3><p>{options}</p>{wholesaleActive ? <del className="cart-original-subtotal">{money(product.price * line.quantity)}</del> : null}<strong>{money(unit * line.quantity)} <small>subtotal</small></strong><p className="cart-unit-price">Unitário: {wholesaleActive ? <><del>{money(product.price)}</del> <b>{money(unit)}</b> com desconto</> : money(product.price)}</p><div className="quantity-control"><button onClick={() => changeQuantity(key, -1)} aria-label={`Diminuir quantidade de ${product.name}, ${options}`}><Icon name="minus" size={14} /></button><span>{line.quantity}</span><button onClick={() => changeQuantity(key, 1)} aria-label={`Aumentar quantidade de ${product.name}, ${options}`}><Icon name="plus" size={14} /></button></div></div><button className="remove-item" onClick={() => removeLine(key)} aria-label={`Remover ${product.name}, ${options}`}><Icon name="trash" size={17} /></button></article>;
-            })}</div>
-            <p className={`wholesale-status ${wholesaleActive ? "is-active" : ""}`}>{wholesaleActive ? "Preço de atacado ativado! Você economiza R$ 5,00 por peça." : `A partir de ${wholesaleThreshold} peças, você economiza R$ 5,00 por unidade.`}</p>
-            <form className="coupon-form" onSubmit={(event) => { event.preventDefault(); applyCoupon(); }}>
-              <label htmlFor="coupon-code">Cupom de desconto</label>
-              <div className="coupon-input-row"><input id="coupon-code" type="text" value={couponInput} onChange={(event) => setCouponInput(event.target.value)} placeholder="Digite seu cupom" autoComplete="off" autoCapitalize="none" /><button type="submit">Aplicar</button></div>
-              {couponMessage ? <p className="coupon-message" role="status" aria-live="polite">{couponMessage}</p> : null}
-              {appliedCouponCode ? <button className="coupon-remove" type="button" onClick={removeCoupon}>Remover cupom</button> : null}
-            </form>
-            <label className="observations-label" htmlFor="order-notes">Observações para a loja</label><textarea id="order-notes" value={observations} onChange={(event) => setObservations(event.target.value)} placeholder="Escreva aqui, se desejar" rows={3} />
-            <div className="subtotal-row"><span>Subtotal original</span><strong>{money(originalSubtotal)}</strong></div><div className="subtotal-row pieces-row"><span>Quantidade total</span><strong>{cartCount} peça(s)</strong></div><div className="subtotal-row savings-row"><span>Desconto de atacado</span><strong>{money(totalSavings)}</strong></div><div className="subtotal-row coupon-savings-row"><span>Desconto do cupom</span><strong>{money(couponDiscount)}</strong></div><div className="subtotal-row final-total"><span>Total final</span><strong>{money(finalTotal)}</strong></div><p className="subtotal-caption">Confirme disponibilidade e condições com a loja pelo WhatsApp.</p>
-            <button className="button button-dark checkout-button" onClick={checkout}>FINALIZAR PEDIDO PELO WHATSAPP <Icon name="arrow" size={17} /></button>
-            <button className="continue-button" onClick={() => setCartOpen(false)}>CONTINUAR EXPLORANDO</button>
-          </> : <div className="empty-cart"><div className="empty-bag"><Icon name="bag" size={28} /></div><h3>Seu carrinho está vazio.</h3><p>Escolha uma peça da coleção para adicioná-la ao carrinho.</p><button className="button button-dark" onClick={() => { setCartOpen(false); scrollTo("colecao"); }}>EXPLORAR COLEÇÃO <Icon name="arrow" size={16} /></button></div>}
-        </aside>
-      </div> : null}
+      {cartOpen ? <CheckoutDrawer
+        cart={cart}
+        cartCount={cartCount}
+        wholesaleActive={wholesaleActive}
+        originalSubtotal={originalSubtotal}
+        totalSavings={totalSavings}
+        couponInput={couponInput}
+        setCouponInput={setCouponInput}
+        couponMessage={couponMessage}
+        appliedCouponCode={appliedCouponCode}
+        couponDiscount={couponDiscount}
+        subtotal={subtotal}
+        finalTotal={finalTotal}
+        onClose={() => setCartOpen(false)}
+        onChangeQuantity={changeQuantity}
+        onRemoveLine={removeLine}
+        onApplyCoupon={applyCoupon}
+        onRemoveCoupon={removeCoupon}
+        onClearCart={() => setCart([])}
+        onExplore={() => { setCartOpen(false); scrollTo("colecao"); }}
+      /> : null}
     </>
   );
 }
