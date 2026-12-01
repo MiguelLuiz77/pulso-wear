@@ -1,5 +1,6 @@
 import { products, type Product } from "@/data/products";
 import type { CartLine, ShippingQuote, ShippingResult } from "@/lib/checkout-model";
+import { getMelhorEnvioAccessToken } from "@/lib/melhorenvio-auth";
 
 function shippingPackage(product: Product) {
   if (product.categoryId === "bobojacos" || product.categoryId === "moletons") return { width: 30, height: 8, length: 38, weight: 0.65 };
@@ -17,21 +18,24 @@ function demoQuotes(pieces: number, postalCode: string): ShippingQuote[] {
 
 export async function quoteShipping(postalCode: string, lines: CartLine[]): Promise<ShippingResult> {
   const fromPostalCode = process.env.MELHORENVIO_FROM_POSTAL_CODE?.replace(/\D/g, "");
-  const token = process.env.MELHORENVIO_ACCESS_TOKEN;
   const contactEmail = process.env.MELHORENVIO_CONTACT_EMAIL;
-  if (!token || !/^\d{8}$/.test(fromPostalCode ?? "") || !contactEmail) {
+  const token = await getMelhorEnvioAccessToken();
+  if (!token) {
     return {
       mode: "demo",
       quotes: demoQuotes(lines.reduce((sum, line) => sum + line.quantity, 0), postalCode),
       message: "Estimativa ilustrativa. Configure o Melhor Envio para consultar valores e prazos reais.",
     };
   }
+  if (!/^\d{8}$/.test(fromPostalCode ?? "") || !contactEmail) {
+    throw new Error("Configure o CEP de origem e o e-mail técnico do Melhor Envio.");
+  }
 
   const requestProducts = lines.map((line) => {
     const product = products.find((item) => item.id === line.productId)!;
     return { id: `${product.id}-${line.modelIndex}-${line.color ?? ""}-${line.size}`, ...shippingPackage(product), insurance_value: product.price, quantity: line.quantity };
   });
-  const endpoint = process.env.MELHORENVIO_API_BASE_URL?.replace(/\/$/, "") ?? "https://www.melhorenvio.com.br";
+  const endpoint = process.env.MELHORENVIO_API_BASE_URL?.replace(/\/$/, "") ?? "https://melhorenvio.com.br";
   const response = await fetch(`${endpoint}/api/v2/me/shipment/calculate`, {
     method: "POST",
     headers: {
