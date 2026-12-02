@@ -234,7 +234,7 @@ export function CheckoutDrawer(props: Props) {
         <div className="shipping-options" role="radiogroup" aria-label="Opções de frete">
           {shipping?.quotes.map((quote: ShippingQuote) => <label className={`shipping-option ${selectedShippingId === quote.id ? "is-selected" : ""}`} key={quote.id}>
             <input type="radio" name="shipping" value={quote.id} checked={selectedShippingId === quote.id} onChange={() => setSelectedShippingId(quote.id)} />
-            <span className="shipping-option-main"><strong>{quote.name}</strong><small>{quote.company ?? "Melhor Envio"} · {quote.deliveryDays} dias úteis</small></span><b>{money(quote.price)}</b>
+            <span className="shipping-option-main"><strong>{quote.name}</strong><small>{quote.company ?? "Melhor Envio"}{quote.deliveryDays !== undefined ? ` · ${quote.deliveryDays} dias úteis` : " · prazo a confirmar"}</small></span><b>{money(quote.price)}</b>
           </label>)}
         </div>
         <div className="subtotal-row"><span>Produtos</span><strong>{money(props.finalTotal)}</strong></div>

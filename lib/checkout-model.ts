@@ -2,7 +2,7 @@ import { products } from "@/data/products";
 
 export type CartLine = { productId: string; modelIndex: number; quantity: number; size: string; color?: string };
 export type CouponCode = "pulso5" | "influ10";
-export type ShippingQuote = { id: string; name: string; company?: string; price: number; deliveryDays: number; mode: "live" | "demo" };
+export type ShippingQuote = { id: string; name: string; company?: string; price: number; deliveryDays?: number; mode: "live" | "demo" };
 export type ShippingResult = { mode: "live" | "demo"; quotes: ShippingQuote[]; message?: string };
 
 export const isCouponCode = (value: string): value is CouponCode => value === "pulso5" || value === "influ10";

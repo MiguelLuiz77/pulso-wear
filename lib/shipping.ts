@@ -16,6 +16,30 @@ function demoQuotes(pieces: number, postalCode: string): ShippingQuote[] {
   ];
 }
 
+function quoteCandidates(payload: unknown): { values: unknown[]; foundList: boolean } {
+  if (Array.isArray(payload)) return { values: payload, foundList: true };
+  if (!payload || typeof payload !== "object") return { values: [], foundList: false };
+  const record = payload as Record<string, unknown>;
+  for (const key of ["data", "quotes", "services"]) {
+    const value = record[key];
+    if (Array.isArray(value)) return { values: value, foundList: true };
+    if (value && typeof value === "object") {
+      const nested = quoteCandidates(value);
+      if (nested.foundList) return nested;
+    }
+  }
+  return { values: [], foundList: false };
+}
+
+function numericValue(...values: unknown[]) {
+  for (const value of values) {
+    if (value === null || value === undefined || value === "") continue;
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
 export async function quoteShipping(postalCode: string, lines: CartLine[]): Promise<ShippingResult> {
   const pieces = lines.reduce((sum, line) => sum + line.quantity, 0);
   const fallback = (message: string): ShippingResult => ({ mode: "demo", quotes: demoQuotes(pieces, postalCode), message });
@@ -52,18 +76,30 @@ export async function quoteShipping(postalCode: string, lines: CartLine[]): Prom
     if (!response.ok) throw new Error(`O Melhor Envio recusou a cotação (HTTP ${response.status}).`);
 
     const payload = await response.json() as unknown;
-    const rawQuotes = Array.isArray(payload) ? payload : payload && typeof payload === "object" && Array.isArray((payload as { data?: unknown }).data) ? (payload as { data: unknown[] }).data : [];
-    const quotes = rawQuotes.flatMap((candidate): ShippingQuote[] => {
+    const { values: rawQuotes, foundList } = quoteCandidates(payload);
+    const quotes = rawQuotes.flatMap((candidate, index): ShippingQuote[] => {
       if (!candidate || typeof candidate !== "object") return [];
       const item = candidate as Record<string, unknown>;
       const company = item.company && typeof item.company === "object" ? item.company as Record<string, unknown> : {};
-      const price = Number(item.custom_price ?? item.price);
-      const deliveryDays = Number(item.custom_delivery_time ?? item.delivery_time);
-      if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(deliveryDays)) return [];
-      const name = String(item.name ?? "Frete");
-      return [{ id: String(item.id ?? `${name}-${price}`), name, ...(company.name ? { company: String(company.name) } : {}), price, deliveryDays, mode: "live" }];
+      const price = numericValue(item.custom_price, item.price);
+      const range = item.delivery_range && typeof item.delivery_range === "object" ? item.delivery_range as Record<string, unknown> : {};
+      const deliveryDays = numericValue(item.custom_delivery_time, item.delivery_time, range.max, range.min);
+      if (price === null || price <= 0) return [];
+      const name = String(item.name ?? item.service_name ?? "Frete");
+      const id = item.id ?? item.service_id ?? `${company.name ?? "melhor-envio"}-${name}-${price}-${index}`;
+      return [{ id: String(id), name, ...(company.name ? { company: String(company.name) } : {}), price, ...(deliveryDays !== null && deliveryDays >= 0 ? { deliveryDays } : {}), mode: "live" }];
     });
-    if (!quotes.length) throw new Error("O Melhor Envio não retornou opções para este CEP.");
+    if (!quotes.length) {
+      if (foundList && !rawQuotes.length) {
+        throw new Error("O Melhor Envio não encontrou transportadoras disponíveis para este trajeto. Confira o CEP de origem e a cobertura dos serviços na sua conta.");
+      }
+      const topLevelKeys = payload && typeof payload === "object" && !Array.isArray(payload) ? Object.keys(payload as Record<string, unknown>) : [];
+      const firstItemKeys = rawQuotes[0] && typeof rawQuotes[0] === "object" ? Object.keys(rawQuotes[0] as Record<string, unknown>) : [];
+      console.error("[shipping] Resposta de cotação sem valores reconhecíveis.", { topLevelKeys, firstItemKeys, foundList, returnedItems: rawQuotes.length });
+      throw new Error(foundList
+        ? "O Melhor Envio retornou serviços, mas nenhum preço válido. Confira a embalagem dos produtos e os serviços habilitados na conta."
+        : "O Melhor Envio respondeu em um formato que o site não reconheceu. A equipe vai verificar os detalhes da resposta.");
+    }
     return { mode: "live", quotes };
   } catch (error) {
     console.error("[shipping] Falha ao consultar a cotação do Melhor Envio.", error);
