@@ -214,7 +214,7 @@ export function CheckoutDrawer(props: Props) {
         <div className="checkout-fields">
           <label className="checkout-field checkout-field-wide">Nome completo<input required autoComplete="name" value={address.name} onChange={(event) => setField("name", event.target.value)} placeholder="Como podemos chamar você?" /></label>
           <label className="checkout-field checkout-field-wide">WhatsApp<input required type="tel" inputMode="tel" autoComplete="tel" value={address.whatsapp} onChange={(event) => setField("whatsapp", formatWhatsapp(event.target.value))} placeholder="(00) 00000-0000" /></label>
-          <label className="checkout-field checkout-field-wide">CPF<input required type="text" inputMode="numeric" autoComplete="off" maxLength={14} value={address.cpf} onChange={(event) => setField("cpf", formatCpf(event.target.value))} placeholder="000.000.000-00" /><span>O checkout de pagamento pode solicitar esta informação novamente.</span></label>
+          <label className="checkout-field checkout-field-wide">CPF<input required type="text" inputMode="numeric" autoComplete="off" maxLength={14} value={address.cpf} onChange={(event) => setField("cpf", formatCpf(event.target.value))} placeholder="000.000.000-00" /><span>Este CPF será incluído na descrição de cada peça no checkout da InfinitePay.</span></label>
           <label className="checkout-field checkout-field-wide">CEP<input required inputMode="numeric" autoComplete="postal-code" value={address.postalCode} onChange={(event) => setField("postalCode", formatPostalCode(event.target.value))} onBlur={lookupPostalCode} placeholder="00000-000" /></label>
           <label className="checkout-field checkout-field-wide">Endereço<input required autoComplete="street-address" value={address.street} onChange={(event) => setField("street", event.target.value)} placeholder="Rua ou avenida" /></label>
           <label className="checkout-field">Número<input required value={address.number} onChange={(event) => setField("number", event.target.value)} placeholder="Número" /></label>
@@ -224,7 +224,7 @@ export function CheckoutDrawer(props: Props) {
           <label className="checkout-field">Estado<input required maxLength={2} autoComplete="address-level1" value={address.state} onChange={(event) => setField("state", event.target.value.toUpperCase())} placeholder="UF" /></label>
         </div>
         {error ? <p className="checkout-error" role="alert">{error}</p> : null}
-        <p className="checkout-privacy">Seus dados ficam apenas nesta sessão e são usados para preparar a compra. O checkout de pagamento pode solicitar o CPF novamente. Consulte a <Link href="/privacidade">Política de Privacidade</Link> e a política de <Link href="/trocas-e-devolucoes">Trocas e Devoluções</Link>.</p>
+        <p className="checkout-privacy">Seus dados, incluindo o CPF, serão enviados à InfinitePay para preparar o pagamento; o CPF aparecerá na descrição das peças. Consulte a <Link href="/privacidade">Política de Privacidade</Link> e a política de <Link href="/trocas-e-devolucoes">Trocas e Devoluções</Link>.</p>
         <div className="checkout-step-actions"><button className="continue-button" type="button" onClick={backToCart}>VOLTAR AO CARRINHO</button><button className="button button-dark checkout-button" type="submit" disabled={loadingShipping}>{loadingShipping ? "CALCULANDO..." : "CALCULAR FRETE"} <span aria-hidden="true">→</span></button></div>
       </form> : null}
 

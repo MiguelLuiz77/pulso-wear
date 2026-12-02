@@ -1,6 +1,6 @@
 import { products } from "@/data/products";
 import { calculateCart, isCouponCode, parseCartLines } from "@/lib/checkout-model";
-import { isValidCpf } from "@/lib/cpf";
+import { formatCpf, isValidCpf } from "@/lib/cpf";
 import { quoteShipping } from "@/lib/shipping";
 
 type Address = {
@@ -65,10 +65,13 @@ export async function POST(request: Request) {
       const unitPrice = Math.max(0, Math.round(product.price * 100) - (totals.pieces >= 4 ? Math.min(500, Math.round(product.price * 100)) : 0));
       const percent = couponCode === "pulso5" ? 5 : couponCode === "influ10" ? 10 : 0;
       const discountedUnit = unitPrice - Math.round(unitPrice * percent / 100);
+      const cpfLabel = `CPF: ${formatCpf(normalizedAddress.cpf)}`;
+      const productDescription = [product.name, modelName, line.color, `Tam. ${line.size}`].filter(Boolean).join(" · ");
+      const productDescriptionLimit = 120 - cpfLabel.length - 3;
       return {
         quantity: line.quantity,
         price: discountedUnit,
-        description: [product.name, modelName, line.color, `Tam. ${line.size}`].filter(Boolean).join(" · ").slice(0, 120),
+        description: `${productDescription.slice(0, productDescriptionLimit).trimEnd()} · ${cpfLabel}`,
       };
     });
     const orderNsu = `pulso-${crypto.randomUUID()}`;

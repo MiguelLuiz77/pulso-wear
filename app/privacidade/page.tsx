@@ -62,7 +62,7 @@ const sections: PolicySection[] = [
       { kind: "paragraph", text: "Entretanto, poderá compartilhar informações estritamente necessárias com empresas e prestadores de serviços envolvidos na operação da loja, como:" },
       { kind: "list", items: [
         "Empresas de transporte e logística, para realização das entregas;",
-        "Instituições financeiras e intermediadores de pagamento, para processamento das transações;",
+        "InfinitePay, para criação do link e processamento do pagamento; o CPF informado será incluído na descrição das peças do pedido;",
         "Serviços de hospedagem e infraestrutura tecnológica do site;",
         "Prestadores de serviços de segurança, prevenção a fraudes e suporte técnico;",
         "Autoridades públicas, quando houver obrigação legal ou determinação válida.",
@@ -75,6 +75,7 @@ const sections: PolicySection[] = [
     blocks: [
       { kind: "paragraph", text: "As transações financeiras poderão ser realizadas por PIX, cartão de crédito ou outros meios disponibilizados pela PULSO." },
       { kind: "paragraph", text: "Os dados necessários à aprovação e ao processamento dos pagamentos poderão ser tratados pelos respectivos prestadores de serviços financeiros." },
+      { kind: "paragraph", text: "Para preparar o pagamento, a PULSO envia à InfinitePay os dados necessários ao checkout. O CPF informado aparece na descrição de cada peça do pedido." },
       { kind: "paragraph", text: "A PULSO não solicita senhas bancárias, códigos de segurança enviados por instituições financeiras ou dados de acesso à conta bancária dos clientes." },
     ],
   },
