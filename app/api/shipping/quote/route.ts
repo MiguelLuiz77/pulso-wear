@@ -12,7 +12,8 @@ export async function POST(request: Request) {
 
     const result = await quoteShipping(postalCode, lines);
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
-  } catch {
-    return Response.json({ error: "Não foi possível calcular o frete agora. Tente novamente em instantes." }, { status: 502 });
+  } catch (error) {
+    console.error("[shipping] Cotação real indisponível.", error);
+    return Response.json({ error: error instanceof Error ? error.message : "Não foi possível calcular o frete agora. Tente novamente em instantes." }, { status: 502 });
   }
 }

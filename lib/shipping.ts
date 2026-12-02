@@ -19,12 +19,14 @@ function demoQuotes(pieces: number, postalCode: string): ShippingQuote[] {
 export async function quoteShipping(postalCode: string, lines: CartLine[]): Promise<ShippingResult> {
   const pieces = lines.reduce((sum, line) => sum + line.quantity, 0);
   const fallback = (message: string): ShippingResult => ({ mode: "demo", quotes: demoQuotes(pieces, postalCode), message });
+  const allowDemo = process.env.NODE_ENV !== "production";
   const fromPostalCode = process.env.MELHORENVIO_FROM_POSTAL_CODE?.replace(/\D/g, "");
   const contactEmail = process.env.MELHORENVIO_CONTACT_EMAIL;
 
   try {
     const token = await getMelhorEnvioAccessToken();
     if (!token) {
+      if (!allowDemo) throw new Error("A cotação real não está configurada no servidor.");
       return fallback("Estimativa ilustrativa. Configure o Melhor Envio para consultar valores e prazos reais.");
     }
     if (!/^\d{8}$/.test(fromPostalCode ?? "") || !contactEmail) {
@@ -47,7 +49,7 @@ export async function quoteShipping(postalCode: string, lines: CartLine[]): Prom
       body: JSON.stringify({ from: { postal_code: fromPostalCode }, to: { postal_code: postalCode }, products: requestProducts, options: { receipt: false, own_hand: false } }),
       cache: "no-store",
     });
-    if (!response.ok) throw new Error("Não foi possível consultar o Melhor Envio. Confira a configuração e tente novamente.");
+    if (!response.ok) throw new Error(`O Melhor Envio recusou a cotação (HTTP ${response.status}).`);
 
     const payload = await response.json() as unknown;
     const rawQuotes = Array.isArray(payload) ? payload : payload && typeof payload === "object" && Array.isArray((payload as { data?: unknown }).data) ? (payload as { data: unknown[] }).data : [];
@@ -64,7 +66,8 @@ export async function quoteShipping(postalCode: string, lines: CartLine[]): Prom
     if (!quotes.length) throw new Error("O Melhor Envio não retornou opções para este CEP.");
     return { mode: "live", quotes };
   } catch (error) {
-    console.error("[shipping] Falha ao consultar o Melhor Envio; usando estimativa demonstrativa.", error);
+    console.error("[shipping] Falha ao consultar a cotação do Melhor Envio.", error);
+    if (!allowDemo) throw new Error(error instanceof Error ? error.message : "Não foi possível consultar o Melhor Envio.");
     return fallback("Não foi possível confirmar o valor atualizado do frete. Exibimos uma estimativa demonstrativa; nenhum pagamento será iniciado com esse valor.");
   }
 }

@@ -2,6 +2,8 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 const TOKEN_KEY = "pulso:checkout:melhorenvio:oauth:v1";
 const LOCK_KEY = `${TOKEN_KEY}:refresh-lock`;
+const STATE_KEY_PREFIX = "pulso:checkout:melhorenvio:oauth-state:v1:";
+const STATE_LIFETIME_SECONDS = 10 * 60;
 const REFRESH_TOKEN_LIFETIME_MS = 45 * 24 * 60 * 60 * 1000;
 
 type StoredTokens = {
@@ -73,6 +75,20 @@ export function isMelhorEnvioOAuthConfigured() {
 
 export function getOAuthRedirectUri() {
   return redirectUri();
+}
+
+function oauthStateKey(state: string) {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(state)) throw new Error("Invalid Melhor Envio OAuth state");
+  return `${STATE_KEY_PREFIX}${state}`;
+}
+
+export async function storeOAuthState(state: string) {
+  await redisCommand(["SET", oauthStateKey(state), "1", "EX", STATE_LIFETIME_SECONDS]);
+}
+
+export async function consumeOAuthState(state: string) {
+  const script = "local value = redis.call('get', KEYS[1]); if value then redis.call('del', KEYS[1]); end; return value";
+  return await redisCommand(["EVAL", script, "1", oauthStateKey(state)]) === "1";
 }
 
 function encrypt(value: string) {
@@ -226,5 +242,6 @@ export async function startMelhorEnvioAuthorization(state: string) {
   authorizationUrl.searchParams.set("response_type", "code");
   authorizationUrl.searchParams.set("scope", "shipping-calculate");
   authorizationUrl.searchParams.set("state", state);
+  await storeOAuthState(state);
   return authorizationUrl;
 }
