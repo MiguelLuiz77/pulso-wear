@@ -17,18 +17,27 @@ function demoQuotes(pieces: number, postalCode: string): ShippingQuote[] {
 }
 
 function quoteCandidates(payload: unknown): { values: unknown[]; foundList: boolean } {
-  if (Array.isArray(payload)) return { values: payload, foundList: true };
-  if (!payload || typeof payload !== "object") return { values: [], foundList: false };
-  const record = payload as Record<string, unknown>;
-  for (const key of ["data", "quotes", "services"]) {
-    const value = record[key];
-    if (Array.isArray(value)) return { values: value, foundList: true };
-    if (value && typeof value === "object") {
-      const nested = quoteCandidates(value);
-      if (nested.foundList) return nested;
+  const values: unknown[] = [];
+  let foundList = false;
+  const visit = (value: unknown, depth: number) => {
+    if (depth > 8 || !value || typeof value !== "object") return;
+    if (Array.isArray(value)) {
+      foundList = true;
+      for (const item of value) visit(item, depth + 1);
+      return;
     }
-  }
-  return { values: [], foundList: false };
+
+    const record = value as Record<string, unknown>;
+    const hasPrice = Object.hasOwn(record, "price") || Object.hasOwn(record, "custom_price");
+    if (hasPrice) {
+      values.push(record);
+      return;
+    }
+
+    for (const nested of Object.values(record)) visit(nested, depth + 1);
+  };
+  visit(payload, 0);
+  return { values, foundList };
 }
 
 function numericValue(...values: unknown[]) {
@@ -84,10 +93,11 @@ export async function quoteShipping(postalCode: string, lines: CartLine[]): Prom
       const price = numericValue(item.custom_price, item.price);
       const range = item.delivery_range && typeof item.delivery_range === "object" ? item.delivery_range as Record<string, unknown> : {};
       const deliveryDays = numericValue(item.custom_delivery_time, item.delivery_time, range.max, range.min);
-      if (price === null || price <= 0) return [];
-      const name = String(item.name ?? item.service_name ?? "Frete");
-      const id = item.id ?? item.service_id ?? `${company.name ?? "melhor-envio"}-${name}-${price}-${index}`;
-      return [{ id: String(id), name, ...(company.name ? { company: String(company.name) } : {}), price, ...(deliveryDays !== null && deliveryDays >= 0 ? { deliveryDays } : {}), mode: "live" }];
+      if (price === null || price < 0) return [];
+      const name = String(item.name ?? item.service_name ?? item.carrier ?? "Frete");
+      const companyName = typeof item.company === "string" ? item.company : item.company_name ?? company.name;
+      const id = item.id ?? item.service_id ?? item.code ?? `${companyName ?? "melhor-envio"}-${name}-${price}-${index}`;
+      return [{ id: String(id), name, ...(companyName ? { company: String(companyName) } : {}), price, ...(deliveryDays !== null && deliveryDays >= 0 ? { deliveryDays } : {}), mode: "live" }];
     });
     if (!quotes.length) {
       if (foundList && !rawQuotes.length) {
