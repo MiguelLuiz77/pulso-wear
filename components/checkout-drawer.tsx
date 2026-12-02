@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { categories, products } from "@/data/products";
 import { type CartLine, type ShippingQuote, type ShippingResult } from "@/lib/checkout-model";
@@ -175,7 +176,7 @@ export function CheckoutDrawer(props: Props) {
       </div> : null}
 
       {step === "cart" ? props.cart.length ? <>
-        <p className="drawer-demo-note">Finalize a compra aqui: informe WhatsApp e endereço, escolha o frete e siga para o pagamento.</p>
+        <p className="drawer-demo-note">Finalize a compra aqui: informe WhatsApp e endereço, escolha o frete e siga para o pagamento. Consulte também <Link href="/privacidade">Política de Privacidade</Link> e <Link href="/trocas-e-devolucoes">Trocas e Devoluções</Link>.</p>
         <div className="cart-items">{props.cart.map((line) => {
           const product = products.find((item) => item.id === line.productId);
           if (!product) return null;
@@ -216,7 +217,7 @@ export function CheckoutDrawer(props: Props) {
           <label className="checkout-field">Estado<input required maxLength={2} autoComplete="address-level1" value={address.state} onChange={(event) => setField("state", event.target.value.toUpperCase())} placeholder="UF" /></label>
         </div>
         {error ? <p className="checkout-error" role="alert">{error}</p> : null}
-        <p className="checkout-privacy">Os dados ficam apenas nesta sessão e são enviados aos serviços necessários para calcular e pagar o frete.</p>
+        <p className="checkout-privacy">Os dados ficam apenas nesta sessão e são enviados aos serviços necessários para calcular e pagar o frete. Consulte a <Link href="/privacidade">Política de Privacidade</Link> e a política de <Link href="/trocas-e-devolucoes">Trocas e Devoluções</Link>.</p>
         <div className="checkout-step-actions"><button className="continue-button" type="button" onClick={backToCart}>VOLTAR AO CARRINHO</button><button className="button button-dark checkout-button" type="submit" disabled={loadingShipping}>{loadingShipping ? "CALCULANDO..." : "CALCULAR FRETE"} <span aria-hidden="true">→</span></button></div>
       </form> : null}
 

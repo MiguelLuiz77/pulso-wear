@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { categories, products, store, type Product } from "@/data/products";
 import { CheckoutDrawer } from "@/components/checkout-drawer";
@@ -420,7 +421,7 @@ export default function Home() {
           <div className="footer-brand"><a className="brand brand-footer" href="#inicio"><Mark size={42} /><span>PULSO°</span></a><p>Estilo. Identidade.<br />Movimento.</p></div>
           <div className="footer-column"><p className="eyebrow">NAVEGUE</p><a href="#inicio">Início</a><a href="#categorias">Categorias</a><a href="#colecao">Coleção</a><a href="#sobre">Sobre a marca</a></div>
           <div className="footer-column"><p className="eyebrow">CONECTE-SE</p><a href={store.instagram} target="_blank" rel="noopener noreferrer">Instagram <Icon name="external" size={13} /></a><a href={store.whatsapp} target="_blank" rel="noopener noreferrer">Atendimento pelo WhatsApp <Icon name="external" size={13} /></a></div>
-          <div className="footer-column"><p className="eyebrow">INFORMAÇÕES</p><span>Privacidade — em preparação</span><span>Trocas e devoluções — em preparação</span></div>
+          <div className="footer-column"><p className="eyebrow">INFORMAÇÕES</p><Link href="/privacidade">Política de privacidade</Link><Link href="/trocas-e-devolucoes">Trocas e devoluções</Link></div>
         </div>
         <div className="footer-bottom page-width"><span>© {new Date().getFullYear()} PULSO°. Todos os direitos reservados.</span><span>CHECKOUT E FRETE NO SITE · SUPORTE PELO WHATSAPP</span><a href="#inicio">VOLTAR AO TOPO ↑</a></div>
       </footer>
