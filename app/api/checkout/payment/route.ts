@@ -53,8 +53,8 @@ export async function POST(request: Request) {
       return Response.json({ mode: "demo", message: "A cotação real de frete ainda não está configurada. Nenhum pagamento foi iniciado." });
     }
 
-    const handle = process.env.INFINITEPAY_HANDLE?.replace(/^\$/, "").trim();
-    const apiKey = process.env.INFINITEPAY_API_KEY;
+    const apiKey = process.env.INFINITEPAY_API_KEY?.trim();
+    const handle = apiKey ? undefined : process.env.INFINITEPAY_HANDLE?.replace(/^\$/, "").trim();
     if (!handle && !apiKey) {
       return Response.json({ mode: "demo", message: "O checkout InfinitePay ainda não está configurado. Nenhum pagamento foi iniciado." });
     }
@@ -103,7 +103,10 @@ export async function POST(request: Request) {
       body: JSON.stringify(payload),
       cache: "no-store",
     });
-    if (!response.ok) return Response.json({ error: "A InfinitePay não conseguiu gerar o pagamento. Confira a configuração da conta." }, { status: 502 });
+    if (!response.ok) {
+      console.error("[checkout] InfinitePay recusou a criação do link.", { status: response.status });
+      return Response.json({ error: "A InfinitePay recusou a criação do pagamento. Confira a chave e se o Checkout Integrado está habilitado na mesma conta." }, { status: 502 });
+    }
 
     const result = await response.json() as Record<string, unknown>;
     const checkoutUrl = result.url ?? result.checkout_url ?? result.checkoutUrl ?? result.link;

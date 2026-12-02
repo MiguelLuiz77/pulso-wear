@@ -4,8 +4,8 @@ export async function POST(request: Request) {
     const orderNsu = typeof body.order_nsu === "string" ? body.order_nsu.slice(0, 100) : "";
     const transactionNsu = typeof body.transaction_nsu === "string" ? body.transaction_nsu.slice(0, 160) : "";
     const slug = typeof body.slug === "string" ? body.slug.slice(0, 120) : "";
-    const handle = process.env.INFINITEPAY_HANDLE?.replace(/^\$/, "").trim();
-    const apiKey = process.env.INFINITEPAY_API_KEY;
+    const apiKey = process.env.INFINITEPAY_API_KEY?.trim();
+    const handle = apiKey ? undefined : process.env.INFINITEPAY_HANDLE?.replace(/^\$/, "").trim();
     if (!orderNsu || !transactionNsu || !slug || (!handle && !apiKey)) {
       return Response.json({ status: "unverified" }, { status: 400 });
     }
