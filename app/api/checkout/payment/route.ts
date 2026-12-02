@@ -1,10 +1,12 @@
 import { products } from "@/data/products";
 import { calculateCart, isCouponCode, parseCartLines } from "@/lib/checkout-model";
+import { isValidCpf } from "@/lib/cpf";
 import { quoteShipping } from "@/lib/shipping";
 
 type Address = {
   name?: unknown;
   whatsapp?: unknown;
+  cpf?: unknown;
   postalCode?: unknown;
   street?: unknown;
   number?: unknown;
@@ -24,6 +26,7 @@ export async function POST(request: Request) {
     const normalizedAddress = {
       name: textField(address.name, 100),
       whatsapp: textField(address.whatsapp, 24).replace(/\D/g, ""),
+      cpf: textField(address.cpf, 20).replace(/\D/g, ""),
       postalCode: textField(address.postalCode, 12).replace(/\D/g, ""),
       street: textField(address.street, 120),
       number: textField(address.number, 20),
@@ -35,7 +38,7 @@ export async function POST(request: Request) {
     if (!lines || !isCouponCode(String(body.couponCode ?? "")) && body.couponCode) {
       return Response.json({ error: "Não foi possível validar os itens ou o cupom." }, { status: 400 });
     }
-    if (normalizedAddress.name.length < 2 || normalizedAddress.whatsapp.length < 10 || normalizedAddress.whatsapp.length > 13 ||
+    if (normalizedAddress.name.length < 2 || normalizedAddress.whatsapp.length < 10 || normalizedAddress.whatsapp.length > 13 || !isValidCpf(normalizedAddress.cpf) ||
       !/^\d{8}$/.test(normalizedAddress.postalCode) || !normalizedAddress.street || !normalizedAddress.number ||
       !normalizedAddress.neighborhood || !normalizedAddress.city || !/^[A-Z]{2}$/.test(normalizedAddress.state)) {
       return Response.json({ error: "Revise seus dados de contato e endereço." }, { status: 400 });
